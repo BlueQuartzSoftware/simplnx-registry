@@ -71,7 +71,7 @@ Four files change for a new library version:
 | File | What changes |
 |---|---|
 | `ports/ebsdlib/portfile.cmake` | `SHA512` and `EBSDLIB_COMMIT_HASH` |
-| `ports/ebsdlib/vcpkg.json` | `version`, and `port-version` reset to 0 |
+| `ports/ebsdlib/vcpkg.json` | `version`, `port-version` reset to 0, and any new `dependencies` |
 | `versions/e-/ebsdlib.json` | a new entry with the `git-tree` hash of `ports/ebsdlib` |
 | `versions/baseline.json` | the `ebsdlib` `baseline` |
 
@@ -125,6 +125,15 @@ increment `port-version` by 1 instead. Each `version` + `port-version` pair gets
 
 That says there are 2 vcpkg versions of EbsdLib 1.0.8 and 1 vcpkg version of EbsdLib 1.0.14.
 
+**Check the dependencies.** Every package that the library's CMake looks for (`find_package`) or whose headers it
+includes must be in the port's `dependencies`. List what the release looks for:
+
+    git -C EbsdLib grep -n 'find_package(' vX.Y.Z -- CMakeLists.txt cmake Source
+
+A missing dependency doesn't show up in a simplnx build, because simplnx's own manifest installs the same packages.
+It shows up only when the port is built on its own (see the test below). The 3.1.5 update added `fmt` and `stb`,
+which EbsdLib had needed since 3.0.
+
 ### Update `versions/baseline.json` ###
 
 Set the `baseline` (and `port-version`) for the port to the same values as `ports/ebsdlib/vcpkg.json`:
@@ -155,7 +164,7 @@ That prints one hash, for example `1b7c3fbc9cb0e4ce0fde54a28e08bde95898eb7f`. Ad
 Any later change to a file under `ports/ebsdlib` changes the tree hash. Run `git write-tree` again and update the
 entry.
 
-### Commit, check and open the PR ###
+### Commit and check ###
 
     git add ports/ebsdlib versions
     git commit -s -m "[ebsdlib] Update to version X.Y.Z"
@@ -164,6 +173,30 @@ Check that the `git-tree` value matches the committed port directory. The two ha
 
     git rev-parse HEAD:ports/ebsdlib
     grep -A2 '"X.Y.Z"' versions/e-/ebsdlib.json
+
+### Test the port from your local branch ###
+
+Before you push, install the port from the local commit into an empty test directory. A git registry can be a local
+path, so this tests the exact files the PR will hold: the version entry, the `git-tree`, the SHA512 and the build.
+Use simplnx's registry configuration with two changes, and simplnx's triplets (the plain `arm64-osx` triplet is
+static, and h5support fails with it):
+
+    mkdir ebsdlib-port-test && cd ebsdlib-port-test
+    # vcpkg-configuration.json: copy simplnx/vcpkg-configuration.json, then in the simplnx-registry entry set
+    #   "repository": "/path/to/simplnx-registry"
+    #   "baseline":   the full hash of your local commit (git -C /path/to/simplnx-registry rev-parse HEAD)
+    # vcpkg.json:
+    #   { "name": "ebsdlib-port-test", "version": "0.0.1",
+    #     "dependencies": [ { "name": "ebsdlib", "version>=": "X.Y.Z" } ] }
+    vcpkg install --triplet arm64-osx-dynamic --host-triplet arm64-osx-dynamic \
+      --overlay-triplets=/path/to/simplnx/cmake/triplets --x-install-root=$PWD/vcpkg_installed
+
+The plan vcpkg prints must name `ebsdlib ...@X.Y.Z` with your new `git-tree` hash. After the install,
+`vcpkg_installed/arm64-osx-dynamic/include/EbsdLib/EbsdLibVersion.h` must hold the version and the
+`EBSDLIB_COMMIT_HASH` value. If you change the port after the commit, amend the commit (the branch is not pushed yet)
+and point the test's `baseline` at the new hash.
+
+### Open the PR ###
 
 Push the branch and open a PR into `master` of `bluequartzsoftware/simplnx-registry`. Don't push to `master`
 directly. When the PR is merged (squash merge is fine), fetch and note the merged commit's hash:
