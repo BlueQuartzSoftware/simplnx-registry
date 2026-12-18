@@ -2,11 +2,11 @@ vcpkg_from_github(
     OUT_SOURCE_PATH SOURCE_PATH
     REPO  HDFGroup/hdf5
     REF "hdf5_${VERSION}"
-    SHA512 "77849b644f5312eae5a3f2fe45666d9df95cc21b092207dae01ca7d019e428255d75fe0c27538e4101eabf2030927a73ceaec8e1471c72b51fed5370810f9a35"
+    SHA512 "f3907abb530c4818cd9c0eb78b43073f3133260baa008ed52478e50e6bf9f1520365882acba21e0206e72c37c3e564d450def4edc3d2eef46275a41a2ad3f34b"
     HEAD_REF develop
     PATCHES
         hdf5_config.patch
-        szip.patch
+        zlib.patch
 )
 
 set(ALLOW_UNSUPPORTED OFF)
@@ -52,6 +52,16 @@ if(NOT VCPKG_LIBRARY_LINKAGE STREQUAL "static")
                     -DONLY_SHARED_LIBS=ON)
 endif()
 
+if("szip" IN_LIST FEATURES)
+    # HDF5 accepts an alternative to libaec. Use the SZIP target exported by vcpkg.
+    list(APPEND FEATURE_OPTIONS -DLIBAEC_PACKAGE_NAME=szip)
+    if(VCPKG_LIBRARY_LINKAGE STREQUAL "static")
+        list(APPEND FEATURE_OPTIONS -DHDF5_USE_LIBAEC_STATIC=ON -DSZIP_LIBRARIES=szip-static)
+    else()
+        list(APPEND FEATURE_OPTIONS -DSZIP_LIBRARIES=szip-shared)
+    endif()
+endif()
+
 vcpkg_cmake_configure(
     SOURCE_PATH "${SOURCE_PATH}"
     DISABLE_PARALLEL_CONFIGURE
@@ -64,11 +74,8 @@ vcpkg_cmake_configure(
         -DHDF_PACKAGE_NAMESPACE:STRING=hdf5::
         -DHDF5_MSVC_NAMING_CONVENTION=OFF
         -DALLOW_UNSUPPORTED=${ALLOW_UNSUPPORTED}
-        -DCMAKE_DISABLE_FIND_PACKAGE_libaec=ON
     OPTIONS_RELEASE
         -DCMAKE_DEBUG_POSTFIX= # For lib name in pkgconfig files
-    MAYBE_UNUSED_VARIABLES
-        CMAKE_DISABLE_FIND_PACKAGE_libaec
 )
 
 vcpkg_cmake_install()

@@ -37,7 +37,7 @@
       "port-version": 0
     },
     "hdf5": {
-      "baseline": "1.14.4.3",
+      "baseline": "1.14.6",
       "port-version": 0
     },
     "hwloc": {
