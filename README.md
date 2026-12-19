@@ -220,6 +220,13 @@ simplnx needs **this** hash, not the hash of your local branch commit: a squash 
       }
 
   Without this, the baseline gives the new version but the manifest still allows the old one.
+* Edit `simplnx/conda/meta.yaml`: in `source`, set the `git_rev` of the EbsdLib entry to the new tag:
+
+      - git_url: https://github.com/BlueQuartzSoftware/EbsdLib
+        git_rev: vX.Y.Z
+
+  The conda package does not use vcpkg. It builds EbsdLib (and H5Support) from the tag that this file names, so
+  without this edit the conda package keeps the old version.
 * Do a completely clean build of simplnx to test the port:
   * Leave `SIMPLNX_USE_LOCAL_EBSD_LIB` off, so the build uses the port and not a local EbsdLib checkout.
   * Give the build its own vcpkg installed directory (`-DVCPKG_INSTALLED_DIR=...`), so vcpkg installs the new port
